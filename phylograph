@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage="Usage: $0 [-h|--help] {build|map} [...]"
+
+if [[ $# -lt 1 ]]; then
+    printf '%s\n' "$usage" >&2
+    exit 1
+fi
+
+workflow="$1"
+shift
+
+script_dir=$(dirname "${BASH_SOURCE[0]}")
+
+case "$workflow" in
+    -h|--help)
+        echo "Phylograph"
+        echo "$usage"
+        exit 0
+        ;;
+    build)
+        target="$script_dir/workflows/build/main.nf"
+        ;;
+    map)
+        target="$script_dir/workflows/map/main.nf"
+        ;;
+    *)
+        printf "Unknown workflow: '%s'\n" "$workflow" >&2
+        printf '%s\n' "$usage" >&2
+        exit 1
+        ;;
+esac
+
+"$target" "$@"
