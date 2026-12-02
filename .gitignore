@@ -2,3 +2,8 @@
 settings.json
 # macos
 .DS_Store
+# nextflow
+work/
+results/
+.nextflow/
+.nextflow.log*

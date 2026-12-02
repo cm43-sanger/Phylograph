@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 """
 Uses code reproduced from sourmash, with the following license:
@@ -42,21 +42,21 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import argparse
 import csv
-import hashlib
 import gzip
+import hashlib
 import json
 import os
 import subprocess
 import typing
-import h5py
-import numba
-import numpy as np
-from collections import defaultdict
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from sklearn.cluster import DBSCAN
 from tempfile import TemporaryDirectory
+
+import h5py
+import numba
+import numpy as np
+from sklearn.cluster import DBSCAN
 
 Sketch: typing.TypeAlias = np.ndarray[tuple[int], np.dtype[np.uint64]]
 
@@ -149,13 +149,11 @@ def unpack_manysketches(
     rows.sort(key=lambda row: row[0])
     # zip would be nicer here but numba needs lists not tuples
     names: list[str] = []
-    basenames: list[str] = []
     sketches: list[Sketch] = []
     for i, name, basename, sketch in rows:
         names.append(name)
-        basenames.append(basename)
         sketches.append(sketch)
-    return (names, basenames, sketches, collection)
+    return (names, sketches, collection)
 
 
 @numba.njit
@@ -244,7 +242,6 @@ def main():
     parser.add_argument("--out_hierarchy", required=True)
     parser.add_argument("--out_sketches", required=True)
     parser.add_argument("--out_phylotypes", required=True)
-    parser.add_argument("--out_manifest_dir", required=True)
     parser.add_argument("--rep_threshold", required=True, type=float)
     parser.add_argument("--eps", type=float, required=True)
     parser.add_argument("--min_samples", type=int, required=True)
@@ -255,11 +252,9 @@ def main():
 
     num_threads = TOTAL_CPUS if args.threads < 1 else args.threads
 
-    os.makedirs(args.out_manifest_dir, exist_ok=True)
-
     basename_lookup = load_basename_lookup(args.in_stats)
 
-    names, basenames, sketches, collection = unpack_manysketches(
+    names, sketches, collection = unpack_manysketches(
         args.in_manysketches,
         args.out_sketches,
         basename_lookup,
@@ -308,16 +303,10 @@ def main():
                 name, dtype=dtype, data=data, compression=args.compression
             )
 
-    phylotype_data = defaultdict(list)
     with open_file(args.out_phylotypes, write=True) as handle:
         print("name", "rep", "phylotype", sep=",", file=handle)
-        for i, (name, basename, rep, core_index, sketch) in enumerate(
-            zip(names, basenames, reps, core_inverse, sketches)
-        ):
+        for name, rep, core_index in zip(names, reps, core_inverse):
             phylotype = core_phylotypes[core_index]
-            if phylotype != 0:
-                is_core = i == rep
-                phylotype_data[phylotype].append((name, basename, is_core, sketch))
             print(
                 name,
                 names[rep],
@@ -325,12 +314,6 @@ def main():
                 sep=",",
                 file=handle,
             )
-
-    for phylotype, data in phylotype_data.items():
-        manifest_path = os.path.join(args.out_manifest_dir, f"{phylotype}.tsv")
-        with open(manifest_path, "w") as manifest_handle:
-            for name, basename, is_core, sketch in data:
-                print(name, basename, int(is_core), sep="\t", file=manifest_handle)
 
 
 if __name__ == "__main__":

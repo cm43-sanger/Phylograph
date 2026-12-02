@@ -1,13 +1,17 @@
+nextflow.enable.types   = true
+
 process ANALYSE {
-    conda       "bioconda::seqkit=2.13.0"
     container   "quay.io/biocontainers/seqkit:2.13.0--he881be0_0"
     label       "cpus_4"
 
     input:
-    path    "assemblies/*"
+    assemblies: List<Path>
+
+    stage:
+    stageAs assemblies, "assemblies/*"
 
     output:
-    path    "stats.tsv.gz"
+    file("stats.tsv.gz")
 
     script:
     """
@@ -22,15 +26,17 @@ process ANALYSE {
     """
 }
 
-// TODO: don't use pandas for more lightweight docker image
 process SUMMARIZE {
     input:
-    path    "in_manifest/*"
-    path    "in_stats/?.tsv.gz"
+    manifest:   Path
+    stats:      Bag<Path>
+
+    stage:
+    stageAs manifest,   "in_manifest/*"
+    stageAs stats,      "in_stats/?.tsv.gz"
 
     output:
-    path    "stats.csv.gz",     emit:   "analysis"
-    path    "summary.csv.gz",   emit:   "summary"
+    record ( analysis: file("stats.csv.gz"), summary: file("summary.csv.gz") )
 
     script:
     """
@@ -50,18 +56,26 @@ process SUMMARIZE {
 
 workflow PROCESS_ASSEMBLIES {
     take:
-    manifest
-    assembly_fasta_ch
+    manifest_file:  Path
+    assembly_ch:    Channel<Record>
 
     main:
-    collated_fastas = assembly_fasta_ch
-        .map { _assembly, fasta -> fasta }
-        .collate ( 128 )
-    raw_analyses = ANALYSE ( collated_fastas )
-        .collect () 
-    SUMMARIZE ( manifest, raw_analyses )
-    
+    // Batches of 128 assemblies (all assemblies are known up front)
+    def collated_fastas = assembly_ch
+        .map { r -> r.fasta }
+        .collect ( )
+        .flatMap {
+            fastas -> fastas
+                .toList ( )
+                .collate ( 128 )
+        }
+    def raw_analyses    = ANALYSE ( collated_fastas )
+        .collect ( )
+    def summarized      = SUMMARIZE ( manifest_file, raw_analyses )
+
     emit:
-    analysis            = SUMMARIZE.out.analysis
-    summary             = SUMMARIZE.out.summary
+    analysis    = summarized
+        .map { r -> r.analysis }
+    summary     = summarized
+        .map { r -> r.summary }
 }

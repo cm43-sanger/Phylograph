@@ -31,7 +31,6 @@ def split_record(name: str, recno: int, seq: bytearray, min_len: int, kmer_lengt
         output.write(seq[start:stop])
         output.write(b"\n")
         start = stop - overlap
-    # TODO: remove this
     if start != length - overlap:
         raise RuntimeError("Didn't reach end")
     return recno + num
@@ -52,7 +51,7 @@ def split_fasta(name: str, filename: str, min_len: int, kmer_length: int):
                 seq.extend(line)
                 continue
             recno = split_record(name, recno, seq, min_len, kmer_length)
-            seq.clear()  # for some reason this frees the buffer
+            seq.clear()  # Empty seq for the next record (Python also frees its buffer here, which is unexpected and unwanted)
         split_record(name, recno, seq, min_len, kmer_length)
 
 

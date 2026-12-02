@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="Usage: $0 [-h|--help] {build|map} [...]"
+usage="Usage: $0 [-h|--help] {build|map} [options]"
 
 if [[ $# -lt 1 ]]; then
     printf '%s\n' "$usage" >&2
@@ -19,17 +19,13 @@ case "$workflow" in
         echo "$usage"
         exit 0
         ;;
-    build)
-        target="$script_dir/workflows/build/main.nf"
-        ;;
-    map)
-        target="$script_dir/workflows/map/main.nf"
+    build|map)
         ;;
     *)
-        printf "Unknown workflow: '%s'\n" "$workflow" >&2
+        printf 'Unknown workflow: "%s" (must be build or map)\n' "$workflow" >&2
         printf '%s\n' "$usage" >&2
         exit 1
         ;;
 esac
 
-"$target" "$@"
+"$script_dir/main.nf" --workflow "$workflow" "$@"
